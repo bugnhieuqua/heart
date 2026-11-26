@@ -1,0 +1,9 @@
+# Environment & generated runtime config (never commit keys)
+.env
+.env.local
+.env.*.local
+env-config.js
+
+# OS & editor files
+.DS_Store
+Thumbs.db

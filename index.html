@@ -476,7 +476,9 @@
       color: #d97706;
     }
 
-    .backdrop-btn.active {
+    .backdrop-btn.active,
+    .clip-axis-btn.active,
+    #clipInvertBtn.active {
       background: rgba(56, 189, 248, 0.22);
       border-color: rgba(56, 189, 248, 0.55);
       color: #7dd3fc;
@@ -485,6 +487,80 @@
     .drag-over {
       border-color: rgba(56, 189, 248, 0.85) !important;
       background-color: rgba(56, 189, 248, 0.12) !important;
+    }
+
+    /* Chấm chú thích 3D (Annotations / Hotspots kiểu Sketchfab) */
+    .ann-pin {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 2px solid #38bdf8;
+      color: #f8fafc;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      pointer-events: auto;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45), 0 0 0 3px rgba(56, 189, 248, 0.22);
+      transition: transform 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .ann-pin:hover,
+    .ann-pin.active {
+      transform: translate(-50%, -50%) scale(1.18);
+      background: #0ea5e9;
+      color: #020617;
+      border-color: #ffffff;
+      box-shadow: 0 6px 22px rgba(14, 165, 233, 0.55), 0 0 0 4px rgba(56, 189, 248, 0.35);
+      z-index: 15;
+    }
+
+    #viewer3DModal.pin-placing #threeContainer canvas {
+      cursor: crosshair !important;
+    }
+
+    #viewer3DModal[data-backdrop="white"] #animBar select,
+    #viewer3DModal[data-backdrop="white"] #clipPanel .clip-axis-btn,
+    #viewer3DModal[data-backdrop="white"] #clipPanel #clipInvertBtn {
+      background-color: rgba(241, 245, 249, 0.94);
+      border-color: rgba(148, 163, 184, 0.45);
+      color: #0f172a;
+    }
+
+    #viewer3DModal[data-backdrop="white"] #clipPanel .clip-axis-btn.active {
+      background: rgba(2, 132, 199, 0.16);
+      border-color: rgba(2, 132, 199, 0.55);
+      color: #0369a1;
+    }
+
+    #viewer3DModal[data-backdrop="white"] #annotationCard h3,
+    #viewer3DModal[data-backdrop="white"] #annotationCard p,
+    #viewer3DModal[data-backdrop="white"] #animTimeLabel {
+      color: #0f172a;
+    }
+
+    html.light #sketchfabModal .glass {
+      background: rgba(11, 17, 32, 0.85);
+      border-color: rgba(148, 163, 184, 0.22);
+      color: #f1f5f9;
+    }
+
+    .upload-tab-btn.active {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.5);
+      color: #7dd3fc;
+    }
+
+    html.light .upload-tab-btn.active {
+      background: rgba(2, 132, 199, 0.14);
+      border-color: rgba(2, 132, 199, 0.45);
+      color: #0369a1;
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -683,9 +759,73 @@
     class="hidden fixed inset-0 z-50 bg-[#04060c] transition-colors duration-200">
     <div id="threeContainer" class="absolute inset-0"></div>
 
+    <!-- Lớp chấm chú thích 3D (Hotspots) -->
+    <div id="annotationsLayer" class="absolute inset-0 z-10 pointer-events-none overflow-hidden"></div>
+
+    <!-- Banner hướng dẫn khi Admin đang đặt điểm chú thích -->
+    <div id="pinModeBanner"
+      class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-30 glass-strong px-4 py-2 rounded-xl border border-sky-400/50 text-xs text-sky-200 flex items-center gap-2.5 shadow-2xl">
+      <span class="w-2 h-2 rounded-full bg-sky-400 animate-pulse"></span>
+      <span>Bấm trực tiếp lên bề mặt mô hình 3D để gắn điểm chú thích</span>
+      <button id="cancelPinModeBtn" type="button"
+        class="px-2 py-0.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-[11px] text-slate-200 cursor-pointer">Hủy</button>
+    </div>
+
+    <!-- Thẻ xem chi tiết chú thích đang chọn -->
+    <div id="annotationCard"
+      class="hidden fixed top-20 right-4 z-20 glass-strong w-72 max-w-[88vw] rounded-2xl p-4 space-y-2.5 shadow-2xl">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="annCardIndex"
+            class="w-6 h-6 rounded-full bg-sky-500 text-slate-950 font-mono text-xs font-bold flex items-center justify-center shrink-0">1</span>
+          <h3 id="annCardTitle" class="font-display text-xs sm:text-sm font-semibold text-slate-100 truncate"></h3>
+        </div>
+        <button id="closeAnnCardBtn" type="button" aria-label="Đóng chú thích"
+          class="w-6 h-6 rounded-lg hover:bg-slate-800/70 text-slate-400 hover:text-white flex items-center justify-center transition cursor-pointer shrink-0">✕</button>
+      </div>
+      <p id="annCardDesc" class="text-xs text-slate-300 leading-relaxed whitespace-pre-line"></p>
+      <div class="flex items-center justify-between pt-1.5 border-t border-slate-700/50">
+        <div class="flex items-center gap-1">
+          <button id="prevAnnBtn" type="button" aria-label="Chú thích trước"
+            class="px-2 py-1 rounded-lg bg-slate-800/70 hover:bg-slate-700 text-xs text-slate-200 cursor-pointer">←</button>
+          <span id="annCardCounter" class="font-mono text-[11px] text-slate-400 px-1.5">1 / 1</span>
+          <button id="nextAnnBtn" type="button" aria-label="Chú thích tiếp"
+            class="px-2 py-1 rounded-lg bg-slate-800/70 hover:bg-slate-700 text-xs text-slate-200 cursor-pointer">→</button>
+        </div>
+        <button id="deleteAnnBtn" type="button"
+          class="hidden px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-600 text-[11px] font-medium text-rose-300 hover:text-white transition cursor-pointer">Xóa điểm</button>
+      </div>
+    </div>
+
+    <!-- Hộp thoại nhập nội dung chú thích mới (Admin) -->
+    <div id="annotationFormModal"
+      class="hidden fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+      <form id="annotationForm" class="glass-strong w-full max-w-sm rounded-2xl p-5 space-y-3.5 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <h3 class="font-display text-sm font-semibold text-slate-100">Thêm chú thích giải phẫu</h3>
+          <button id="closeAnnFormBtn" type="button" aria-label="Đóng"
+            class="w-7 h-7 rounded-lg hover:bg-slate-800/80 text-slate-400 hover:text-white flex items-center justify-center cursor-pointer">✕</button>
+        </div>
+        <div>
+          <label for="annTitleInput" class="block text-[11px] text-slate-400 mb-1">Tên bộ phận / Tiêu đề</label>
+          <input id="annTitleInput" type="text" required placeholder="VD: Động mạch chủ"
+            class="w-full px-3 py-2 rounded-xl bg-slate-900/85 border border-slate-700/70 text-xs text-slate-100 focus:outline-none focus:border-sky-400">
+        </div>
+        <div>
+          <label for="annDescInput" class="block text-[11px] text-slate-400 mb-1">Mô tả ngắn (tùy chọn)</label>
+          <textarea id="annDescInput" rows="3" placeholder="Chức năng, ghi chú giảng dạy..."
+            class="w-full px-3 py-2 rounded-xl bg-slate-900/85 border border-slate-700/70 text-xs text-slate-100 focus:outline-none focus:border-sky-400 resize-none"></textarea>
+        </div>
+        <button id="submitAnnBtn" type="submit"
+          class="w-full py-2.5 rounded-xl bg-sky-400 hover:bg-sky-300 disabled:opacity-50 text-slate-950 font-display font-semibold text-xs transition cursor-pointer">
+          Lưu chú thích
+        </button>
+      </form>
+    </div>
+
     <!-- Thanh trên -->
     <div class="fixed top-4 left-4 right-4 z-20 flex flex-wrap items-center justify-between gap-2.5 pointer-events-none">
-      <div class="flex items-center gap-2 pointer-events-auto max-w-[65vw]">
+      <div class="flex items-center gap-2 pointer-events-auto max-w-[60vw]">
         <button id="close3DBtn" type="button"
           class="glass hover:bg-slate-800/90 hover:border-slate-600 px-3.5 py-2.5 rounded-xl text-xs font-medium text-slate-100 inline-flex items-center gap-1.5 transition cursor-pointer shrink-0">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -701,8 +841,18 @@
         </div>
       </div>
 
-      <!-- Bộ chọn nền 3D (Vũ trụ / Trắng / Xám) + Chia sẻ link -->
+      <!-- Bộ chọn nền 3D + Gắn điểm (Admin) + Chia sẻ -->
       <div class="flex items-center gap-2 pointer-events-auto">
+        <button id="addAnnotationBtn" type="button" title="Bấm lên mô hình 3D để gắn chú thích (Admin)"
+          class="hidden ctrl-btn glass hover:bg-slate-800/90 px-3 py-2.5 rounded-xl text-xs font-medium text-sky-300 inline-flex items-center gap-1.5 transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z" />
+            <path d="M12 8v6M9 11h6" />
+          </svg>
+          <span class="hidden md:inline">Gắn điểm</span>
+        </button>
+
         <div class="glass p-1 rounded-xl flex items-center gap-1" role="group" aria-label="Chọn nền 3D">
           <button type="button" data-backdrop-opt="space"
             class="backdrop-btn active px-2.5 py-1.5 rounded-lg border border-transparent text-[11px] font-medium text-slate-200 hover:bg-slate-800/70 transition cursor-pointer inline-flex items-center gap-1.5">
@@ -733,22 +883,6 @@
       </div>
     </div>
 
-    <!-- Góc nhìn nhanh 3D -->
-    <div id="viewPresetBar"
-      class="fixed bottom-[76px] left-1/2 -translate-x-1/2 z-20 glass px-1.5 py-1 rounded-xl flex items-center gap-1 w-max max-w-[95vw] overflow-x-auto no-scrollbar"
-      role="group" aria-label="Góc nhìn chuẩn 3D">
-      <button type="button" data-view="front"
-        class="view-preset-btn px-2.5 py-1 rounded-lg border border-transparent bg-slate-900/50 hover:bg-slate-800 text-[11px] font-medium text-slate-200 transition cursor-pointer">Trước</button>
-      <button type="button" data-view="back"
-        class="view-preset-btn px-2.5 py-1 rounded-lg border border-transparent bg-slate-900/50 hover:bg-slate-800 text-[11px] font-medium text-slate-200 transition cursor-pointer">Sau</button>
-      <button type="button" data-view="left"
-        class="view-preset-btn px-2.5 py-1 rounded-lg border border-transparent bg-slate-900/50 hover:bg-slate-800 text-[11px] font-medium text-slate-200 transition cursor-pointer">Trái</button>
-      <button type="button" data-view="right"
-        class="view-preset-btn px-2.5 py-1 rounded-lg border border-transparent bg-slate-900/50 hover:bg-slate-800 text-[11px] font-medium text-slate-200 transition cursor-pointer">Phải</button>
-      <button type="button" data-view="top"
-        class="view-preset-btn px-2.5 py-1 rounded-lg border border-transparent bg-slate-900/50 hover:bg-slate-800 text-[11px] font-medium text-slate-200 transition cursor-pointer">Trên</button>
-    </div>
-
     <!-- Tiến trình tải 3D -->
     <div id="loader3DStatus"
       class="hidden fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-20 glass-strong px-6 py-4 rounded-2xl text-xs text-slate-200 text-center min-w-[220px] space-y-2.5">
@@ -766,9 +900,73 @@
       </div>
     </div>
 
-    <!-- Thanh điều khiển 3D phía dưới -->
-    <div id="viewer3DToolbar"
-      class="fixed bottom-5 left-1/2 -translate-x-1/2 z-20 glass-strong px-2.5 py-2 rounded-2xl flex items-center gap-1.5 sm:gap-2 w-max max-w-[95vw] overflow-x-auto no-scrollbar">
+    <!-- KHU VỰC ĐIỀU KHIỂN DƯỚI (XẾP DỌC KHÔNG CHỒNG LẤN) -->
+    <div id="viewer3DBottomDock"
+      class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 max-w-[96vw] pointer-events-none">
+
+      <!-- 1. Thanh điều khiển hoạt ảnh (.glb có Animation) -->
+      <div id="animBar"
+        class="hidden pointer-events-auto glass-strong px-3 py-1.5 rounded-xl flex items-center gap-2 w-max max-w-full overflow-x-auto no-scrollbar">
+        <button id="animPlayBtn" type="button" title="Phát / Tạm dừng hoạt ảnh"
+          class="ctrl-btn active shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-700/70 bg-slate-900/60 text-[11px] font-medium text-slate-200 cursor-pointer">
+          <span id="animPlayLabel">Tạm dừng</span>
+        </button>
+        <select id="animClipSelect" aria-label="Chọn hoạt ảnh"
+          class="hidden px-2 py-1 rounded-lg border border-slate-700/70 bg-slate-900/80 text-[11px] text-slate-200 focus:outline-none cursor-pointer max-w-[130px]">
+        </select>
+        <input id="animTimeline" type="range" min="0" max="1" step="0.002" value="0" aria-label="Tua hoạt ảnh"
+          class="w-28 sm:w-40 h-1.5 shrink-0">
+        <span id="animTimeLabel"
+          class="font-mono text-[10px] text-slate-300 w-16 text-center tabular-nums shrink-0">0.0s</span>
+        <select id="animSpeedSelect" aria-label="Tốc độ hoạt ảnh" title="Tốc độ hoạt ảnh"
+          class="px-2 py-1 rounded-lg border border-slate-700/70 bg-slate-900/80 font-mono text-[11px] text-slate-200 focus:outline-none cursor-pointer shrink-0">
+          <option value="0.25">0.25x</option>
+          <option value="0.5">0.5x</option>
+          <option value="1" selected>1x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2x</option>
+        </select>
+      </div>
+
+      <!-- 2. Thanh Cắt mặt cắt 3D (Clipping Plane) -->
+      <div id="clipPanel"
+        class="hidden pointer-events-auto glass-strong px-3 py-1.5 rounded-xl flex items-center gap-2 w-max max-w-full overflow-x-auto no-scrollbar">
+        <span class="text-[11px] font-medium text-sky-300 shrink-0">Mặt cắt:</span>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" data-clip-axis="x"
+            class="clip-axis-btn active px-2 py-1 rounded-lg border border-slate-700/70 bg-slate-900/60 text-[11px] font-mono text-slate-200 cursor-pointer">X</button>
+          <button type="button" data-clip-axis="y"
+            class="clip-axis-btn px-2 py-1 rounded-lg border border-slate-700/70 bg-slate-900/60 text-[11px] font-mono text-slate-200 cursor-pointer">Y</button>
+          <button type="button" data-clip-axis="z"
+            class="clip-axis-btn px-2 py-1 rounded-lg border border-slate-700/70 bg-slate-900/60 text-[11px] font-mono text-slate-200 cursor-pointer">Z</button>
+        </div>
+        <input id="clipSlider" type="range" min="-1.8" max="1.8" step="0.02" value="0.2" aria-label="Vị trí mặt cắt"
+          class="w-28 sm:w-36 h-1.5 shrink-0">
+        <button id="clipInvertBtn" type="button" title="Đảo chiều mặt cắt"
+          class="px-2.5 py-1 rounded-lg border border-slate-700/70 bg-slate-900/60 hover:bg-slate-800 text-[11px] text-slate-200 cursor-pointer shrink-0">
+          Đảo chiều
+        </button>
+      </div>
+
+      <!-- 3. Góc nhìn nhanh 3D -->
+      <div id="viewPresetBar"
+        class="pointer-events-auto glass px-1.5 py-1 rounded-xl flex items-center gap-1 w-max max-w-full overflow-x-auto no-scrollbar"
+        role="group" aria-label="Góc nhìn chuẩn 3D">
+        <button type="button" data-view="front"
+          class="view-preset-btn px-2.5 py-1 rounded-lg border border-transparent bg-slate-900/50 hover:bg-slate-800 text-[11px] font-medium text-slate-200 transition cursor-pointer">Trước</button>
+        <button type="button" data-view="back"
+          class="view-preset-btn px-2.5 py-1 rounded-lg border border-transparent bg-slate-900/50 hover:bg-slate-800 text-[11px] font-medium text-slate-200 transition cursor-pointer">Sau</button>
+        <button type="button" data-view="left"
+          class="view-preset-btn px-2.5 py-1 rounded-lg border border-transparent bg-slate-900/50 hover:bg-slate-800 text-[11px] font-medium text-slate-200 transition cursor-pointer">Trái</button>
+        <button type="button" data-view="right"
+          class="view-preset-btn px-2.5 py-1 rounded-lg border border-transparent bg-slate-900/50 hover:bg-slate-800 text-[11px] font-medium text-slate-200 transition cursor-pointer">Phải</button>
+        <button type="button" data-view="top"
+          class="view-preset-btn px-2.5 py-1 rounded-lg border border-transparent bg-slate-900/50 hover:bg-slate-800 text-[11px] font-medium text-slate-200 transition cursor-pointer">Trên</button>
+      </div>
+
+      <!-- 4. Thanh công cụ 3D chính -->
+      <div id="viewer3DToolbar"
+        class="pointer-events-auto glass-strong px-2.5 py-2 rounded-2xl flex items-center gap-1.5 sm:gap-2 w-max max-w-full overflow-x-auto no-scrollbar">
       <button id="rotateBtn" type="button"
         class="ctrl-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-700/70 bg-slate-900/60 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer">
         <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
@@ -821,6 +1019,38 @@
           <path d="M3 9h18M3 15h18M9 3v18M15 3v18" />
         </svg>
         <span>Lưới sàn</span>
+      </button>
+
+      <button id="clipBtn" type="button" title="Cắt mặt cắt 3D để soi bên trong mô hình"
+        class="ctrl-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-700/70 bg-slate-900/60 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="6" cy="6" r="3" />
+          <circle cx="6" cy="18" r="3" />
+          <line x1="20" y1="4" x2="8.12" y2="15.88" />
+          <line x1="14.47" y1="14.48" x2="20" y2="20" />
+          <line x1="8.12" y1="8.12" x2="12" y2="12" />
+        </svg>
+        <span>Cắt lớp</span>
+      </button>
+
+      <button id="wetnessBtn" type="button" title="Tăng độ bóng ẩm & phản sáng mô sinh học (Clearcoat)"
+        class="ctrl-btn shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-700/70 bg-slate-900/60 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2.7 6.5 9.2a7.5 7.5 0 1 0 11 0L12 2.7Z" />
+        </svg>
+        <span>Bóng ẩm</span>
+      </button>
+
+      <button id="annotationsToggleBtn" type="button" title="Hiện/ẩn các điểm chú thích 3D"
+        class="hidden ctrl-btn active shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-700/70 bg-slate-900/60 hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 21s-6-5.3-6-10a6 6 0 1 1 12 0c0 4.7-6 10-6 10Z" />
+          <circle cx="12" cy="11" r="2.2" />
+        </svg>
+        <span id="annotationsToggleLabel">Chú thích</span>
       </button>
 
       <button id="starsBtn" type="button"
@@ -878,6 +1108,43 @@
           <path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3" />
         </svg>
       </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================= -->
+  <!-- MODAL XEM SKETCHFAB NHÚNG TOÀN MÀN HÌNH           -->
+  <!-- ================================================= -->
+  <div id="sketchfabModal" role="dialog" aria-modal="true" aria-labelledby="sketchfabModalTitle"
+    class="hidden fixed inset-0 z-50 bg-[#04060c] flex flex-col">
+    <div class="flex items-center justify-between gap-3 px-4 py-3 glass border-x-0 border-t-0 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button id="closeSketchfabBtn" type="button"
+          class="glass hover:bg-slate-800/90 px-3.5 py-2 rounded-xl text-xs font-medium text-slate-100 inline-flex items-center gap-1.5 transition cursor-pointer shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+          <span>Quay lại</span>
+        </button>
+        <h2 id="sketchfabModalTitle" class="font-display text-xs sm:text-sm font-semibold text-slate-100 truncate"></h2>
+        <span
+          class="font-mono text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/30 text-sky-300 shrink-0">SKETCHFAB</span>
+      </div>
+      <button id="shareSketchfabBtn" type="button" title="Sao chép đường dẫn mở thẳng mô hình này"
+        class="glass hover:bg-slate-800/90 px-3 py-2 rounded-xl text-xs font-medium text-slate-100 inline-flex items-center gap-1.5 transition cursor-pointer shrink-0">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+        </svg>
+        <span class="hidden sm:inline">Chia sẻ</span>
+      </button>
+    </div>
+    <div class="flex-1 relative bg-black">
+      <iframe id="sketchfabIframe" title="Trình xem 3D Sketchfab"
+        allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen
+        class="w-full h-full border-0"></iframe>
     </div>
   </div>
 
@@ -1005,8 +1272,20 @@
         </button>
       </div>
 
+      <!-- Chuyển nguồn: Tải tệp hoặc Nhúng Sketchfab -->
+      <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-900/60 border border-slate-700/60" role="tablist">
+        <button id="tabUploadFile" type="button" role="tab" aria-selected="true"
+          class="upload-tab-btn active py-2 rounded-lg border border-transparent text-xs font-medium text-slate-300 transition cursor-pointer">
+          Tải tệp (3D / Video)
+        </button>
+        <button id="tabUploadSketchfab" type="button" role="tab" aria-selected="false"
+          class="upload-tab-btn py-2 rounded-lg border border-transparent text-xs font-medium text-slate-400 hover:text-slate-200 transition cursor-pointer">
+          Nhúng Sketchfab
+        </button>
+      </div>
+
       <div class="space-y-3.5">
-        <div>
+        <div id="uploadFileSection">
           <label for="assetFileInput" class="block text-[11px] text-slate-400 mb-1.5">Tệp 3D (.glb, .gltf, .ply) hoặc
             Video (.mp4, .webm, .mov)</label>
           <div id="uploadDropzone" tabindex="0" role="button" aria-label="Chọn hoặc kéo thả tệp học liệu"
@@ -1027,6 +1306,20 @@
               class="hidden mt-3 px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-400/35 text-xs font-mono text-sky-300 truncate">
             </div>
           </div>
+        </div>
+
+        <div id="uploadSketchfabSection" class="hidden space-y-2">
+          <label for="sketchfabUrlInput" class="block text-[11px] text-slate-400">Đường dẫn mô hình Sketchfab</label>
+          <div class="flex items-center gap-1.5">
+            <input id="sketchfabUrlInput" type="url"
+              placeholder="https://sketchfab.com/3d-models/animation-human-heart-..."
+              class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-900/85 border border-slate-700/70 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-400 focus:ring-2 focus:ring-sky-500/20">
+            <button id="fetchSketchfabMetaBtn" type="button"
+              class="px-3 py-2.5 rounded-xl border border-sky-400/40 bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 text-xs font-medium transition cursor-pointer shrink-0">
+              Lấy tin
+            </button>
+          </div>
+          <p class="text-[11px] text-slate-400">Tự động lấy tên và ảnh bìa từ Sketchfab, không tốn dung lượng lưu trữ.</p>
         </div>
 
         <div>
@@ -1249,6 +1542,16 @@
       }
     }
 
+    function openAssetItem(item) {
+      if (!item) return;
+      if (item.type === '3d') {
+        if (String(item.format || '').toLowerCase() === 'sketchfab') openSketchfabViewer(item);
+        else open3DViewer(item);
+      } else {
+        openVideoViewer(item);
+      }
+    }
+
     let initialDeepLinkHandled = false;
     function tryOpenInitialAssetFromUrl() {
       if (initialDeepLinkHandled || !allAssets.length) return;
@@ -1257,8 +1560,7 @@
       if (!targetId) return;
       const found = allAssets.find((a) => String(a.id) === String(targetId));
       if (!found) return;
-      if (found.type === '3d') open3DViewer(found);
-      else openVideoViewer(found);
+      openAssetItem(found);
     }
 
     function renderSkeletons(count = 4) {
@@ -1565,8 +1867,7 @@
 
         const openItem = () => {
           if (isAnyModalOpen()) return;
-          if (is3D) open3DViewer(item);
-          else openVideoViewer(item);
+          openAssetItem(item);
         };
 
         card.addEventListener('click', openItem);
@@ -1600,6 +1901,39 @@
     const plyModeBtn = document.getElementById('plyModeBtn');
     const plyModeLabel = document.getElementById('plyModeLabel');
     const gridBtn = document.getElementById('gridBtn');
+    const clipBtn = document.getElementById('clipBtn');
+    const clipPanel = document.getElementById('clipPanel');
+    const clipSlider = document.getElementById('clipSlider');
+    const clipInvertBtn = document.getElementById('clipInvertBtn');
+    const wetnessBtn = document.getElementById('wetnessBtn');
+    const annotationsToggleBtn = document.getElementById('annotationsToggleBtn');
+    const annotationsToggleLabel = document.getElementById('annotationsToggleLabel');
+    const addAnnotationBtn = document.getElementById('addAnnotationBtn');
+    const annotationsLayer = document.getElementById('annotationsLayer');
+    const pinModeBanner = document.getElementById('pinModeBanner');
+    const cancelPinModeBtn = document.getElementById('cancelPinModeBtn');
+    const annotationCard = document.getElementById('annotationCard');
+    const annCardIndex = document.getElementById('annCardIndex');
+    const annCardTitle = document.getElementById('annCardTitle');
+    const annCardDesc = document.getElementById('annCardDesc');
+    const annCardCounter = document.getElementById('annCardCounter');
+    const prevAnnBtn = document.getElementById('prevAnnBtn');
+    const nextAnnBtn = document.getElementById('nextAnnBtn');
+    const deleteAnnBtn = document.getElementById('deleteAnnBtn');
+    const closeAnnCardBtn = document.getElementById('closeAnnCardBtn');
+    const annotationFormModal = document.getElementById('annotationFormModal');
+    const annotationForm = document.getElementById('annotationForm');
+    const annTitleInput = document.getElementById('annTitleInput');
+    const annDescInput = document.getElementById('annDescInput');
+    const closeAnnFormBtn = document.getElementById('closeAnnFormBtn');
+    const submitAnnBtn = document.getElementById('submitAnnBtn');
+    const animBar = document.getElementById('animBar');
+    const animPlayBtn = document.getElementById('animPlayBtn');
+    const animPlayLabel = document.getElementById('animPlayLabel');
+    const animClipSelect = document.getElementById('animClipSelect');
+    const animTimeline = document.getElementById('animTimeline');
+    const animTimeLabel = document.getElementById('animTimeLabel');
+    const animSpeedSelect = document.getElementById('animSpeedSelect');
     const starsBtn = document.getElementById('starsBtn');
     const headlightBtn = document.getElementById('headlightBtn');
     const share3DBtn = document.getElementById('share3DBtn');
@@ -1616,7 +1950,13 @@
     let sceneLights = [];
     let cameraLight = null;
     let gridHelper = null;
+    let shadowFloor = null;
     let isGridVisible = false;
+    let isWetnessOn = false;
+    let isClippingOn = false;
+    let clipAxis = 'x';
+    let clipInvert = false;
+    const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.2);
     let isHeadlightOn = true;
     let userStarsVisible = true;
     let current3DBackdrop = (() => {
@@ -1627,11 +1967,27 @@
     let currentModelFloorY = -1.6;
     let active3DItem = null;
     let activeVideoItem = null;
+    let activeSketchfabItem = null;
     let currentObject = null;
     let currentPlyGeometry = null;
     let plyRenderAsPoints = false;
     let plyHasFaces = false;
     let mixer = null;
+    let animClips = [];
+    let animActions = [];
+    let activeAnimAction = null;
+    let isAnimPlaying = true;
+    let isScrubbingTimeline = false;
+    let currentAnnotations = [];
+    let areAnnotationsVisible = true;
+    let activeAnnIdx = -1;
+    let isPinPlacingMode = false;
+    let pendingPinPoint = null;
+    let cameraTween = null;
+    let pointerDownXY = null;
+    const raycaster = new THREE.Raycaster();
+    raycaster.params.Points.threshold = 0.08;
+    const projVec = new THREE.Vector3();
     let rafId = null;
     let isWireframe = false;
     let currentLoadToken = 0;
@@ -1640,11 +1996,14 @@
     let isEditing = false;
     let editingItem = null;
     let selectedUploadFile = null;
+    let uploadMode = 'file';
+    let fetchedSketchfabThumb = null;
     let originalCamPos = new THREE.Vector3(0, 1.2, 6);
     let originalTarget = new THREE.Vector3(0, 0, 0);
 
     function isAnyModalOpen() {
       return !viewer3DModal.classList.contains('hidden') ||
+        !sketchfabModal.classList.contains('hidden') ||
         !videoModal.classList.contains('hidden') ||
         !loginModal.classList.contains('hidden') ||
         !uploadModal.classList.contains('hidden') ||
@@ -1738,6 +2097,40 @@
       }
     }
 
+    function createStudioSoftboxEnv(targetRenderer) {
+      const pmremGenerator = new THREE.PMREMGenerator(targetRenderer);
+      const roomEnv = new RoomEnvironment();
+
+      // Bổ sung các tấm softbox HDRI mềm để tạo ánh phản xạ chân thực cho mô sinh học ướt & kim loại
+      const softboxMatWarm = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.25, 2.05) });
+      const softboxMatCool = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.7, 2.05, 2.55) });
+      const softboxMatTop = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 2.6, 2.6) });
+
+      const keyPanel = new THREE.Mesh(new THREE.PlaneGeometry(6, 4), softboxMatWarm);
+      keyPanel.position.set(5, 5, 5);
+      keyPanel.lookAt(0, 0, 0);
+      roomEnv.add(keyPanel);
+
+      const fillPanel = new THREE.Mesh(new THREE.PlaneGeometry(7, 4), softboxMatCool);
+      fillPanel.position.set(-6, 2, 4);
+      fillPanel.lookAt(0, 0, 0);
+      roomEnv.add(fillPanel);
+
+      const topPanel = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), softboxMatTop);
+      topPanel.position.set(0, 7, 0);
+      topPanel.lookAt(0, 0, 0);
+      roomEnv.add(topPanel);
+
+      const envTex = pmremGenerator.fromScene(roomEnv, 0.035).texture;
+      [keyPanel, fillPanel, topPanel].forEach((m) => {
+        m.geometry.dispose();
+        m.material.dispose();
+      });
+      if (typeof roomEnv.dispose === 'function') roomEnv.dispose();
+      pmremGenerator.dispose();
+      return envTex;
+    }
+
     function initThreeEngine() {
       if (renderer) return;
 
@@ -1750,16 +2143,15 @@
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.localClippingEnabled = true;
       threeContainer.appendChild(renderer.domElement);
 
-      // Môi trường phản xạ studio (IBL) giúp vật liệu PBR / kim loại hiển thị sáng rõ chi tiết
-      const pmremGenerator = new THREE.PMREMGenerator(renderer);
-      const roomEnv = new RoomEnvironment();
-      scene.environment = pmremGenerator.fromScene(roomEnv, 0.04).texture;
-      if (typeof roomEnv.dispose === 'function') roomEnv.dispose();
-      pmremGenerator.dispose();
+      // Môi trường phản xạ HDRI Studio Softbox (IBL)
+      scene.environment = createStudioSoftboxEnv(renderer);
 
-      // Hệ đèn Studio đa hướng giúp quan sát rõ cả bề mặt khuất và mặt dưới
+      // Hệ đèn Studio đa hướng + bóng đổ mềm
       sceneLights = [];
       const addLight = (light, base) => {
         scene.add(light);
@@ -1771,6 +2163,16 @@
 
       const keyLight = new THREE.DirectionalLight(0xffffff, 2.6);
       keyLight.position.set(5, 7, 6);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.camera.near = 1;
+      keyLight.shadow.camera.far = 22;
+      keyLight.shadow.camera.left = -3.8;
+      keyLight.shadow.camera.right = 3.8;
+      keyLight.shadow.camera.top = 3.8;
+      keyLight.shadow.camera.bottom = -3.8;
+      keyLight.shadow.bias = -0.0005;
+      keyLight.shadow.radius = 4;
       addLight(keyLight, 2.6);
 
       const fillLight = new THREE.DirectionalLight(0xe0f2fe, 1.65);
@@ -1784,6 +2186,16 @@
       const bottomLight = new THREE.DirectionalLight(0xe2e8f0, 1.15);
       bottomLight.position.set(0, -6, 2);
       addLight(bottomLight, 1.15);
+
+      // Mặt sàn hứng bóng mềm dưới chân mô hình
+      shadowFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(14, 14),
+        new THREE.ShadowMaterial({ opacity: 0.14 })
+      );
+      shadowFloor.rotation.x = -Math.PI / 2;
+      shadowFloor.position.y = currentModelFloorY;
+      shadowFloor.receiveShadow = true;
+      scene.add(shadowFloor);
 
       // Đèn chiếu theo góc nhìn camera: luôn làm sáng bề mặt đang quan sát khi xoay
       cameraLight = new THREE.DirectionalLight(0xffffff, 1.45);
@@ -1801,6 +2213,43 @@
       controls.minDistance = 0.35;
       controls.maxDistance = 24;
       controls.autoRotateSpeed = 1.4;
+      controls.addEventListener('start', () => { cameraTween = null; });
+
+      // Raycaster đặt điểm chú thích 3D (khi Admin bật chế độ Gắn điểm)
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        if (!isPinPlacingMode) return;
+        pointerDownXY = { x: e.clientX, y: e.clientY };
+      });
+      renderer.domElement.addEventListener('pointerup', (e) => {
+        if (!isPinPlacingMode || !pointerDownXY || !currentObject) return;
+        const dx = e.clientX - pointerDownXY.x;
+        const dy = e.clientY - pointerDownXY.y;
+        pointerDownXY = null;
+        if (Math.hypot(dx, dy) > 6) return;
+
+        const rect = renderer.domElement.getBoundingClientRect();
+        const ndc = new THREE.Vector2(
+          ((e.clientX - rect.left) / rect.width) * 2 - 1,
+          -((e.clientY - rect.top) / rect.height) * 2 + 1
+        );
+        raycaster.setFromCamera(ndc, camera);
+        const hits = raycaster.intersectObject(currentObject, true);
+        if (!hits.length) {
+          showToast('Hãy bấm trực tiếp lên bề mặt mô hình 3D.', 'error');
+          return;
+        }
+        const pt = hits[0].point;
+        pendingPinPoint = {
+          pos: [Number(pt.x.toFixed(4)), Number(pt.y.toFixed(4)), Number(pt.z.toFixed(4))],
+          camPos: [Number(camera.position.x.toFixed(4)), Number(camera.position.y.toFixed(4)), Number(camera.position.z.toFixed(4))],
+          target: [Number(pt.x.toFixed(4)), Number(pt.y.toFixed(4)), Number(pt.z.toFixed(4))]
+        };
+        setPinPlacingMode(false);
+        annTitleInput.value = '';
+        annDescInput.value = '';
+        annotationFormModal.classList.remove('hidden');
+        annTitleInput.focus();
+      });
 
       // Bầu trời sao 3D đa tầng (xoay đồng bộ theo camera, chừa vùng rỗng trung tâm)
       starsGroup = new THREE.Group();
@@ -1900,6 +2349,10 @@
       starsBtn.classList.toggle('active', allowStars && userStarsVisible);
       starsBtn.title = allowStars ? 'Bật/tắt nền sao vũ trụ' : 'Chỉ áp dụng cho nền Vũ trụ tối';
 
+      if (shadowFloor?.material) {
+        shadowFloor.material.opacity = valid === 'white' ? 0.24 : (valid === 'studio' ? 0.22 : 0.1);
+      }
+
       rebuildGridHelper();
     }
 
@@ -1941,6 +2394,7 @@
       const centeredBox = new THREE.Box3().setFromObject(obj);
       currentModelFloorY = centeredBox.min.y - 0.02;
       if (gridHelper) gridHelper.position.y = currentModelFloorY;
+      if (shadowFloor) shadowFloor.position.y = currentModelFloorY + 0.002;
 
       if (!resetCamera) return;
 
@@ -1957,6 +2411,7 @@
 
     function setCameraView(view) {
       if (!camera || !controls) return;
+      cameraTween = null;
       if (controls.autoRotate) {
         controls.autoRotate = false;
         rotateBtn.classList.remove('active');
@@ -2014,10 +2469,13 @@
         : 'Tệp PLY này chỉ chứa dữ liệu đám mây điểm (không có mặt lưới)';
       plyModeLabel.textContent = plyRenderAsPoints ? 'Đám mây điểm' : 'Lưới Mesh';
       wireframeBtn.disabled = plyRenderAsPoints;
+      wetnessBtn.disabled = plyRenderAsPoints;
       if (plyRenderAsPoints) {
         wireframeBtn.classList.remove('active');
+        wetnessBtn.classList.remove('active');
       } else {
         wireframeBtn.classList.toggle('active', isWireframe);
+        wetnessBtn.classList.toggle('active', isWetnessOn);
       }
     }
 
@@ -2052,6 +2510,7 @@
       scene.add(wrapper);
       currentObject = wrapper;
       fitAndCenterObject(wrapper, resetCamera);
+      prepareModelForRealism(wrapper);
       updatePlyControlUI();
     }
 
@@ -2065,16 +2524,277 @@
       });
     }
 
+    function prepareModelForRealism(root) {
+      if (!root) return;
+      root.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+      if (isWetnessOn) applyWetness(true);
+      if (isClippingOn) applyClipping();
+    }
+
+    function applyWetness(enabled) {
+      if (!currentObject) return;
+      currentObject.traverse((child) => {
+        if (!child.isMesh || !child.material) return;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach((m) => {
+          if (!m || (!m.isMeshStandardMaterial && !m.isMeshPhysicalMaterial)) return;
+          if (!m.userData.__origPbr) {
+            m.userData.__origPbr = {
+              roughness: m.roughness,
+              envMapIntensity: m.envMapIntensity ?? 1,
+              clearcoat: m.clearcoat ?? 0,
+              clearcoatRoughness: m.clearcoatRoughness ?? 0.5
+            };
+          }
+          const orig = m.userData.__origPbr;
+          if (enabled) {
+            m.roughness = Math.max(0.16, orig.roughness * 0.52);
+            m.envMapIntensity = Math.max(1.75, orig.envMapIntensity * 1.5);
+            if ('clearcoat' in m) {
+              m.clearcoat = 0.9;
+              m.clearcoatRoughness = 0.14;
+            }
+          } else {
+            m.roughness = orig.roughness;
+            m.envMapIntensity = orig.envMapIntensity;
+            if ('clearcoat' in m) {
+              m.clearcoat = orig.clearcoat;
+              m.clearcoatRoughness = orig.clearcoatRoughness;
+            }
+          }
+          m.needsUpdate = true;
+        });
+      });
+    }
+
+    function applyClipping() {
+      const sign = clipInvert ? 1 : -1;
+      const offset = parseFloat(clipSlider.value) || 0;
+      if (clipAxis === 'x') clipPlane.normal.set(sign, 0, 0);
+      else if (clipAxis === 'y') clipPlane.normal.set(0, sign, 0);
+      else clipPlane.normal.set(0, 0, sign);
+      clipPlane.constant = sign === -1 ? offset : -offset;
+
+      if (!currentObject) return;
+      currentObject.traverse((child) => {
+        if ((!child.isMesh && !child.isPoints) || !child.material) return;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        mats.forEach((m) => {
+          if (!m) return;
+          if (m.userData.__origSide === undefined) m.userData.__origSide = m.side;
+          m.clippingPlanes = isClippingOn ? [clipPlane] : [];
+          if (child.isMesh) {
+            m.side = isClippingOn ? THREE.DoubleSide : m.userData.__origSide;
+          }
+          m.needsUpdate = true;
+        });
+      });
+    }
+
+    function resetAnimationUI() {
+      animClips = [];
+      animActions = [];
+      activeAnimAction = null;
+      isAnimPlaying = true;
+      animBar.classList.add('hidden');
+      animClipSelect.innerHTML = '';
+      animClipSelect.classList.add('hidden');
+      animTimeline.value = '0';
+      animTimeLabel.textContent = '0.0s';
+      animSpeedSelect.value = '1';
+      animPlayBtn.classList.add('active');
+      animPlayLabel.textContent = 'Tạm dừng';
+    }
+
+    function setupAnimations(clips) {
+      resetAnimationUI();
+      if (!clips?.length || !currentObject) return;
+      mixer = new THREE.AnimationMixer(currentObject);
+      animClips = clips;
+      animActions = clips.map((clip) => mixer.clipAction(clip));
+      mixer.timeScale = parseFloat(animSpeedSelect.value) || 1;
+
+      if (clips.length > 1) {
+        animClipSelect.innerHTML =
+          `<option value="all">Tất cả (${clips.length})</option>` +
+          clips.map((c, i) => `<option value="${i}">${esc(c.name || `Hoạt ảnh ${i + 1}`)}</option>`).join('');
+        animClipSelect.classList.remove('hidden');
+      }
+
+      animActions.forEach((a) => {
+        a.reset();
+        a.play();
+      });
+      activeAnimAction = animActions[0];
+      isAnimPlaying = true;
+      animBar.classList.remove('hidden');
+    }
+
+    function selectAnimClip(val) {
+      if (!mixer || !animActions.length) return;
+      animActions.forEach((a) => a.stop());
+      if (val === 'all') {
+        animActions.forEach((a) => { a.reset(); a.play(); });
+        activeAnimAction = animActions[0];
+      } else {
+        const idx = parseInt(val, 10) || 0;
+        const target = animActions[idx] || animActions[0];
+        target.reset();
+        target.play();
+        activeAnimAction = target;
+      }
+      mixer.timeScale = isAnimPlaying ? (parseFloat(animSpeedSelect.value) || 1) : 0;
+    }
+
+    function setPinPlacingMode(enabled) {
+      isPinPlacingMode = Boolean(enabled);
+      viewer3DModal.classList.toggle('pin-placing', isPinPlacingMode);
+      pinModeBanner.classList.toggle('hidden', !isPinPlacingMode);
+      addAnnotationBtn.classList.toggle('active', isPinPlacingMode);
+      if (isPinPlacingMode && controls) {
+        controls.autoRotate = false;
+        rotateBtn.classList.remove('active');
+        rotateBtnLabel.textContent = 'Xoay';
+      }
+    }
+
+    function renderAnnotationPins() {
+      annotationsLayer.innerHTML = '';
+      const count = currentAnnotations.length;
+      annotationsToggleBtn.classList.toggle('hidden', count === 0);
+      annotationsToggleLabel.textContent = count > 0 ? `Chú thích (${count})` : 'Chú thích';
+      annotationsToggleBtn.classList.toggle('active', areAnnotationsVisible);
+
+      if (!areAnnotationsVisible || count === 0) {
+        annotationCard.classList.add('hidden');
+        return;
+      }
+
+      currentAnnotations.forEach((ann, idx) => {
+        const pin = document.createElement('button');
+        pin.type = 'button';
+        pin.className = `ann-pin ${idx === activeAnnIdx ? 'active' : ''}`;
+        pin.dataset.annIdx = String(idx);
+        pin.textContent = String(idx + 1);
+        pin.title = ann.title || `Chú thích ${idx + 1}`;
+        pin.setAttribute('aria-label', `Chú thích ${idx + 1}: ${ann.title || ''}`);
+        pin.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectAnnotation(idx);
+        });
+        annotationsLayer.appendChild(pin);
+      });
+    }
+
+    function updateAnnotationPinPositions() {
+      if (!areAnnotationsVisible || !currentAnnotations.length || !camera || !renderer) return;
+      const w = threeContainer.clientWidth || window.innerWidth;
+      const h = threeContainer.clientHeight || window.innerHeight;
+      const pins = annotationsLayer.querySelectorAll('.ann-pin');
+      pins.forEach((pin) => {
+        const idx = Number(pin.dataset.annIdx);
+        const ann = currentAnnotations[idx];
+        if (!ann || !Array.isArray(ann.pos)) return;
+        projVec.set(ann.pos[0], ann.pos[1], ann.pos[2]).project(camera);
+        if (projVec.z > 1) {
+          pin.style.display = 'none';
+          return;
+        }
+        const x = (projVec.x * 0.5 + 0.5) * w;
+        const y = (-projVec.y * 0.5 + 0.5) * h;
+        pin.style.display = 'flex';
+        pin.style.left = `${x}px`;
+        pin.style.top = `${y}px`;
+      });
+    }
+
+    function selectAnnotation(idx) {
+      if (idx < 0 || idx >= currentAnnotations.length) {
+        activeAnnIdx = -1;
+        annotationCard.classList.add('hidden');
+        annotationsLayer.querySelectorAll('.ann-pin').forEach((p) => p.classList.remove('active'));
+        return;
+      }
+      activeAnnIdx = idx;
+      const ann = currentAnnotations[idx];
+      annotationsLayer.querySelectorAll('.ann-pin').forEach((p) => {
+        p.classList.toggle('active', Number(p.dataset.annIdx) === idx);
+      });
+
+      annCardIndex.textContent = String(idx + 1);
+      annCardTitle.textContent = ann.title || `Điểm ${idx + 1}`;
+      annCardDesc.textContent = ann.description || 'Chưa có mô tả chi tiết.';
+      annCardCounter.textContent = `${idx + 1} / ${currentAnnotations.length}`;
+      deleteAnnBtn.classList.toggle('hidden', !currentUser || Boolean(active3DItem?.is_local_demo));
+      annotationCard.classList.remove('hidden');
+
+      if (camera && controls && Array.isArray(ann.camPos) && Array.isArray(ann.target)) {
+        controls.autoRotate = false;
+        rotateBtn.classList.remove('active');
+        rotateBtnLabel.textContent = 'Xoay';
+        cameraTween = {
+          startTime: performance.now(),
+          duration: 580,
+          fromPos: camera.position.clone(),
+          toPos: new THREE.Vector3(ann.camPos[0], ann.camPos[1], ann.camPos[2]),
+          fromTarget: controls.target.clone(),
+          toTarget: new THREE.Vector3(ann.target[0], ann.target[1], ann.target[2])
+        };
+      }
+    }
+
+    async function saveAnnotationsToSupabase(nextList) {
+      if (!supabase || !currentUser || !active3DItem || active3DItem.is_local_demo) return false;
+      const { error } = await supabase
+        .from('lms_assets')
+        .update({ annotations: nextList })
+        .eq('id', active3DItem.id);
+      if (error) {
+        showToast('Lỗi lưu chú thích: ' + error.message, 'error');
+        return false;
+      }
+      active3DItem.annotations = nextList;
+      const idx = allAssets.findIndex((a) => a.id === active3DItem.id);
+      if (idx >= 0) allAssets[idx].annotations = nextList;
+      currentAnnotations = nextList;
+      renderAnnotationPins();
+      return true;
+    }
+
     function animate3D() {
       rafId = requestAnimationFrame(animate3D);
       const delta = clock.getDelta();
-      if (mixer) mixer.update(delta);
+      if (mixer) {
+        mixer.update(delta);
+        if (activeAnimAction && !isScrubbingTimeline) {
+          const dur = activeAnimAction.getClip()?.duration || 0;
+          if (dur > 0) {
+            const cur = ((activeAnimAction.time % dur) + dur) % dur;
+            animTimeline.value = (cur / dur).toFixed(3);
+            animTimeLabel.textContent = `${cur.toFixed(1)}s / ${dur.toFixed(1)}s`;
+          }
+        }
+      }
+      if (cameraTween && camera && controls) {
+        const rawT = (performance.now() - cameraTween.startTime) / cameraTween.duration;
+        const t = Math.min(1, Math.max(0, rawT));
+        const ease = 1 - Math.pow(1 - t, 3);
+        camera.position.lerpVectors(cameraTween.fromPos, cameraTween.toPos, ease);
+        controls.target.lerpVectors(cameraTween.fromTarget, cameraTween.toTarget, ease);
+        if (t >= 1) cameraTween = null;
+      }
       if (starsGroup && starsGroup.visible) {
         starsGroup.rotation.y += 0.0002;
         starsGroup.rotation.x += 0.00005;
       }
       controls.update();
       renderer.render(scene, camera);
+      updateAnnotationPinPositions();
     }
 
     function open3DViewer(item) {
@@ -2085,15 +2805,32 @@
       set3DBackdrop(current3DBackdrop);
       const loadToken = ++currentLoadToken;
       disposeCurrent3D(false);
+      resetAnimationUI();
+      setPinPlacingMode(false);
+      cameraTween = null;
 
       isWireframe = false;
+      isWetnessOn = false;
+      isClippingOn = false;
       wireframeBtn.disabled = false;
       wireframeBtn.classList.remove('active');
+      wetnessBtn.disabled = false;
+      wetnessBtn.classList.remove('active');
+      clipBtn.classList.remove('active');
+      clipPanel.classList.add('hidden');
       plyModeBtn.disabled = false;
       plyModeBtn.title = '';
       controls.autoRotate = false;
       rotateBtn.classList.remove('active');
       rotateBtnLabel.textContent = 'Xoay';
+
+      // Khởi tạo chú thích 3D của học liệu
+      currentAnnotations = Array.isArray(item.annotations) ? item.annotations.slice() : [];
+      areAnnotationsVisible = true;
+      activeAnnIdx = -1;
+      annotationCard.classList.add('hidden');
+      addAnnotationBtn.classList.toggle('hidden', !currentUser || Boolean(item.is_local_demo));
+      renderAnnotationPins();
 
       const fmt = String(item.format || '').toLowerCase();
       viewer3DTitle.textContent = item.title;
@@ -2135,6 +2872,7 @@
           plyHasFaces = geo.index !== null;
           plyRenderAsPoints = !plyHasFaces;
           buildPlyObject(geo, plyRenderAsPoints, true);
+          prepareModelForRealism(currentObject);
           hide3DLoaderUI();
         }, onProgress, onError);
       } else {
@@ -2146,9 +2884,9 @@
           currentObject = gltf.scene;
           scene.add(currentObject);
           fitAndCenterObject(currentObject, true);
+          prepareModelForRealism(currentObject);
           if (gltf.animations?.length) {
-            mixer = new THREE.AnimationMixer(currentObject);
-            gltf.animations.forEach((clip) => mixer.clipAction(clip).play());
+            setupAnimations(gltf.animations);
           }
           hide3DLoaderUI();
         }, onProgress, onError);
@@ -2158,6 +2896,17 @@
     function close3DViewer() {
       ++currentLoadToken;
       active3DItem = null;
+      cameraTween = null;
+      setPinPlacingMode(false);
+      annotationFormModal.classList.add('hidden');
+      annotationCard.classList.add('hidden');
+      annotationsLayer.innerHTML = '';
+      currentAnnotations = [];
+      activeAnnIdx = -1;
+      resetAnimationUI();
+      clipPanel.classList.add('hidden');
+      isClippingOn = false;
+      clipBtn.classList.remove('active');
       syncUrlAssetParam(null);
       if (rafId) {
         cancelAnimationFrame(rafId);
@@ -2167,6 +2916,35 @@
       disposeCurrent3D(false);
       hide3DLoaderUI();
       viewer3DModal.classList.add('hidden');
+      document.body.style.overflow = '';
+      restoreFocusAfterModal();
+    }
+
+    // =====================================================
+    // 3B. TRÌNH XEM SKETCHFAB NHÚNG TOÀN MÀN HÌNH
+    // =====================================================
+    const sketchfabModal = document.getElementById('sketchfabModal');
+    const sketchfabModalTitle = document.getElementById('sketchfabModalTitle');
+    const sketchfabIframe = document.getElementById('sketchfabIframe');
+    const closeSketchfabBtn = document.getElementById('closeSketchfabBtn');
+    const shareSketchfabBtn = document.getElementById('shareSketchfabBtn');
+
+    function openSketchfabViewer(item) {
+      captureFocusBeforeModal();
+      activeSketchfabItem = item;
+      syncUrlAssetParam(item.id);
+      sketchfabModalTitle.textContent = item.title;
+      sketchfabIframe.src = item.file_url;
+      sketchfabModal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+      closeSketchfabBtn.focus();
+    }
+
+    function closeSketchfabViewer() {
+      activeSketchfabItem = null;
+      syncUrlAssetParam(null);
+      sketchfabIframe.removeAttribute('src');
+      sketchfabModal.classList.add('hidden');
       document.body.style.overflow = '';
       restoreFocusAfterModal();
     }
@@ -2227,6 +3005,12 @@
 
     const uploadModal = document.getElementById('uploadModal');
     const uploadForm = document.getElementById('uploadForm');
+    const tabUploadFile = document.getElementById('tabUploadFile');
+    const tabUploadSketchfab = document.getElementById('tabUploadSketchfab');
+    const uploadFileSection = document.getElementById('uploadFileSection');
+    const uploadSketchfabSection = document.getElementById('uploadSketchfabSection');
+    const sketchfabUrlInput = document.getElementById('sketchfabUrlInput');
+    const fetchSketchfabMetaBtn = document.getElementById('fetchSketchfabMetaBtn');
     const uploadDropzone = document.getElementById('uploadDropzone');
     const selectedFileInfo = document.getElementById('selectedFileInfo');
     const assetFileInput = document.getElementById('assetFileInput');
@@ -2235,6 +3019,52 @@
     const assetThumbInput = document.getElementById('assetThumbInput');
     const uploadStatus = document.getElementById('uploadStatus');
     const submitUploadBtn = document.getElementById('submitUploadBtn');
+
+    function setUploadMode(mode) {
+      uploadMode = mode === 'sketchfab' ? 'sketchfab' : 'file';
+      const isSf = uploadMode === 'sketchfab';
+      tabUploadFile.classList.toggle('active', !isSf);
+      tabUploadFile.setAttribute('aria-selected', String(!isSf));
+      tabUploadSketchfab.classList.toggle('active', isSf);
+      tabUploadSketchfab.setAttribute('aria-selected', String(isSf));
+      uploadFileSection.classList.toggle('hidden', isSf);
+      uploadSketchfabSection.classList.toggle('hidden', !isSf);
+      submitUploadBtn.textContent = isSf ? 'Lưu mô hình Sketchfab' : 'Tải lên hệ thống';
+      uploadStatus.classList.add('hidden');
+    }
+
+    function parseSketchfabUid(rawUrl) {
+      const s = String(rawUrl || '').trim();
+      const m = s.match(/sketchfab\.com\/(?:3d-models\/(?:[^/?#]+-)?|models\/)([a-f0-9]{32})/i);
+      if (m) return m[1];
+      if (/^[a-f0-9]{32}$/i.test(s)) return s;
+      return null;
+    }
+
+    async function fetchSketchfabOEmbed(rawUrl) {
+      const uid = parseSketchfabUid(rawUrl);
+      if (!uid) {
+        setUploadStatus('Đường dẫn Sketchfab không hợp lệ. VD: https://sketchfab.com/3d-models/...-775d6629...', true);
+        return null;
+      }
+      setUploadStatus('Đang lấy tên & ảnh bìa từ Sketchfab...', false);
+      try {
+        const canonicalUrl = `https://sketchfab.com/models/${uid}`;
+        const res = await fetch(`https://sketchfab.com/oembed?url=${encodeURIComponent(canonicalUrl)}`);
+        if (!res.ok) throw new Error('Không đọc được thông tin oEmbed');
+        const meta = await res.json();
+        if (meta.title && !assetTitleInput.value.trim()) {
+          assetTitleInput.value = meta.title;
+        }
+        fetchedSketchfabThumb = meta.thumbnail_url || null;
+        setUploadStatus(`Đã nhận mô hình: ${meta.title || uid}`, false);
+        return { uid, title: meta.title, thumbUrl: fetchedSketchfabThumb };
+      } catch {
+        fetchedSketchfabThumb = null;
+        setUploadStatus('Đã nhận mã mô hình Sketchfab (bạn có thể tự nhập tên & ảnh bìa nếu muốn).', false);
+        return { uid, title: null, thumbUrl: null };
+      }
+    }
 
     const editModal = document.getElementById('editModal');
     const editForm = document.getElementById('editForm');
@@ -2519,6 +3349,79 @@
       e.preventDefault();
       if (!supabase || !currentUser || isUploading) return;
 
+      const title = assetTitleInput.value.trim();
+      if (!title) {
+        setUploadStatus('Vui lòng nhập tên hiển thị hợp lệ.', true);
+        assetTitleInput.focus();
+        return;
+      }
+
+      if (uploadMode === 'sketchfab') {
+        const uid = parseSketchfabUid(sketchfabUrlInput.value);
+        if (!uid) {
+          setUploadStatus('Đường dẫn Sketchfab không hợp lệ. Vui lòng dán link mô hình từ sketchfab.com.', true);
+          sketchfabUrlInput.focus();
+          return;
+        }
+
+        isUploading = true;
+        submitUploadBtn.disabled = true;
+        setUploadStatus('Đang lưu mô hình Sketchfab...', false);
+
+        let uploadedThumbPath = null;
+        try {
+          let thumbUrl = fetchedSketchfabThumb;
+          const customThumb = assetThumbInput.files?.[0] || null;
+          if (customThumb) {
+            const thumbType = customThumb.type || 'image/jpeg';
+            const thumbExt = thumbType.includes('png') ? 'png' : thumbType.includes('webp') ? 'webp' : 'jpg';
+            const candidatePath = `thumbs/${Date.now()}_thumb.${thumbExt}`;
+            const { error: thErr } = await supabase.storage.from(BUCKET).upload(candidatePath, customThumb, {
+              contentType: thumbType
+            });
+            if (!thErr) {
+              uploadedThumbPath = candidatePath;
+              thumbUrl = supabase.storage.from(BUCKET).getPublicUrl(candidatePath).data.publicUrl;
+            }
+          } else if (!thumbUrl) {
+            const meta = await fetchSketchfabOEmbed(sketchfabUrlInput.value);
+            thumbUrl = meta?.thumbUrl || null;
+          }
+
+          const embedUrl = `https://sketchfab.com/models/${uid}/embed?autostart=1&ui_theme=dark&ui_hint=2`;
+          const { error: dbErr } = await supabase.from('lms_assets').insert({
+            title,
+            category: assetCategoryInput.value.trim() || 'Chung',
+            type: '3d',
+            format: 'sketchfab',
+            file_url: embedUrl,
+            file_path: '',
+            thumb_url: thumbUrl,
+            thumb_path: uploadedThumbPath,
+            file_size: 0
+          });
+          if (dbErr) throw dbErr;
+
+          isUploading = false;
+          fetchedSketchfabThumb = null;
+          uploadForm.reset();
+          setUploadMode('file');
+          uploadStatus.classList.add('hidden');
+          closeUploadModal();
+          showToast('Đã thêm mô hình Sketchfab vào thư viện.', 'success');
+          await fetchAssets();
+        } catch (err) {
+          if (uploadedThumbPath) {
+            await supabase.storage.from(BUCKET).remove([uploadedThumbPath]).catch(() => { });
+          }
+          setUploadStatus('Lỗi lưu Sketchfab: ' + (err.message || err), true);
+        } finally {
+          isUploading = false;
+          submitUploadBtn.disabled = false;
+        }
+        return;
+      }
+
       const file = selectedUploadFile || assetFileInput.files?.[0];
       if (!file) {
         setUploadStatus('Vui lòng chọn hoặc kéo thả tệp 3D / Video cần tải lên.', true);
@@ -2531,13 +3434,6 @@
       const isVideo = ['mp4', 'webm', 'mov'].includes(ext);
       if (!is3D && !isVideo) {
         setUploadStatus('Định dạng không được hỗ trợ. Vui lòng chọn tệp .glb, .gltf, .ply, .mp4, .webm hoặc .mov.', true);
-        return;
-      }
-
-      const title = assetTitleInput.value.trim();
-      if (!title) {
-        setUploadStatus('Vui lòng nhập tên hiển thị hợp lệ.', true);
-        assetTitleInput.focus();
         return;
       }
 
@@ -2810,10 +3706,21 @@
     openUploadBtn.addEventListener('click', () => {
       captureFocusBeforeModal();
       uploadForm.reset();
+      fetchedSketchfabThumb = null;
       setSelectedUploadFile(null);
+      setUploadMode('file');
       uploadStatus.classList.add('hidden');
       uploadModal.classList.remove('hidden');
       uploadDropzone.focus();
+    });
+    tabUploadFile.addEventListener('click', () => setUploadMode('file'));
+    tabUploadSketchfab.addEventListener('click', () => {
+      setUploadMode('sketchfab');
+      sketchfabUrlInput.focus();
+    });
+    fetchSketchfabMetaBtn.addEventListener('click', () => fetchSketchfabOEmbed(sketchfabUrlInput.value));
+    sketchfabUrlInput.addEventListener('change', () => {
+      if (parseSketchfabUid(sketchfabUrlInput.value)) fetchSketchfabOEmbed(sketchfabUrlInput.value);
     });
     document.getElementById('closeUploadBtn').addEventListener('click', closeUploadModal);
     uploadModal.addEventListener('click', (e) => {
@@ -2825,13 +3732,137 @@
       if (e.target === editModal) closeEditModal();
     });
 
-    // Điều khiển Modal 3D & Video
+    // Điều khiển Modal 3D, Sketchfab & Video
     close3DBtn.addEventListener('click', close3DViewer);
     share3DBtn.addEventListener('click', () => copyAssetLink(active3DItem));
+    closeSketchfabBtn.addEventListener('click', closeSketchfabViewer);
+    shareSketchfabBtn.addEventListener('click', () => copyAssetLink(activeSketchfabItem));
     document.getElementById('closeVideoBtn').addEventListener('click', closeVideoViewer);
     shareVideoBtn.addEventListener('click', () => copyAssetLink(activeVideoItem));
     videoModal.addEventListener('click', (e) => {
       if (e.target === videoModal) closeVideoViewer();
+    });
+
+    // Chú thích 3D (Annotations)
+    addAnnotationBtn.addEventListener('click', () => setPinPlacingMode(!isPinPlacingMode));
+    cancelPinModeBtn.addEventListener('click', () => setPinPlacingMode(false));
+    annotationsToggleBtn.addEventListener('click', () => {
+      areAnnotationsVisible = !areAnnotationsVisible;
+      renderAnnotationPins();
+    });
+    closeAnnCardBtn.addEventListener('click', () => selectAnnotation(-1));
+    prevAnnBtn.addEventListener('click', () => {
+      if (!currentAnnotations.length) return;
+      selectAnnotation((activeAnnIdx - 1 + currentAnnotations.length) % currentAnnotations.length);
+    });
+    nextAnnBtn.addEventListener('click', () => {
+      if (!currentAnnotations.length) return;
+      selectAnnotation((activeAnnIdx + 1) % currentAnnotations.length);
+    });
+    deleteAnnBtn.addEventListener('click', async () => {
+      if (activeAnnIdx < 0 || !currentAnnotations.length) return;
+      const target = currentAnnotations[activeAnnIdx];
+      if (!confirm(`Xóa chú thích "${target.title}"?`)) return;
+      const nextList = currentAnnotations.filter((_, i) => i !== activeAnnIdx);
+      const ok = await saveAnnotationsToSupabase(nextList);
+      if (ok) {
+        selectAnnotation(-1);
+        showToast('Đã xóa chú thích.', 'success');
+      }
+    });
+    closeAnnFormBtn.addEventListener('click', () => {
+      pendingPinPoint = null;
+      annotationFormModal.classList.add('hidden');
+    });
+    annotationFormModal.addEventListener('click', (e) => {
+      if (e.target === annotationFormModal) {
+        pendingPinPoint = null;
+        annotationFormModal.classList.add('hidden');
+      }
+    });
+    annotationForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!pendingPinPoint) return;
+      const title = annTitleInput.value.trim();
+      if (!title) return;
+      submitAnnBtn.disabled = true;
+      try {
+        const newAnn = {
+          id: `ann_${Date.now()}`,
+          title,
+          description: annDescInput.value.trim(),
+          pos: pendingPinPoint.pos,
+          camPos: pendingPinPoint.camPos,
+          target: pendingPinPoint.target
+        };
+        const nextList = [...currentAnnotations, newAnn];
+        const ok = await saveAnnotationsToSupabase(nextList);
+        if (ok) {
+          pendingPinPoint = null;
+          annotationFormModal.classList.add('hidden');
+          areAnnotationsVisible = true;
+          renderAnnotationPins();
+          selectAnnotation(nextList.length - 1);
+          showToast('Đã gắn điểm chú thích 3D.', 'success');
+        }
+      } finally {
+        submitAnnBtn.disabled = false;
+      }
+    });
+
+    // Điều khiển Animation (.glb)
+    animPlayBtn.addEventListener('click', () => {
+      if (!mixer) return;
+      isAnimPlaying = !isAnimPlaying;
+      mixer.timeScale = isAnimPlaying ? (parseFloat(animSpeedSelect.value) || 1) : 0;
+      animPlayBtn.classList.toggle('active', isAnimPlaying);
+      animPlayLabel.textContent = isAnimPlaying ? 'Tạm dừng' : 'Phát';
+    });
+    animClipSelect.addEventListener('change', (e) => selectAnimClip(e.target.value));
+    animSpeedSelect.addEventListener('change', (e) => {
+      if (mixer && isAnimPlaying) mixer.timeScale = parseFloat(e.target.value) || 1;
+    });
+    animTimeline.addEventListener('pointerdown', () => { isScrubbingTimeline = true; });
+    animTimeline.addEventListener('pointerup', () => { isScrubbingTimeline = false; });
+    animTimeline.addEventListener('pointercancel', () => { isScrubbingTimeline = false; });
+    animTimeline.addEventListener('change', () => { isScrubbingTimeline = false; });
+    animTimeline.addEventListener('input', (e) => {
+      if (!mixer || !activeAnimAction) return;
+      const dur = activeAnimAction.getClip()?.duration || 0;
+      if (dur <= 0) return;
+      const targetTime = parseFloat(e.target.value) * dur;
+      activeAnimAction.time = targetTime;
+      mixer.update(0);
+      animTimeLabel.textContent = `${targetTime.toFixed(1)}s / ${dur.toFixed(1)}s`;
+    });
+
+    // Điều khiển Cắt mặt cắt (Clipping Plane) & Bóng ẩm (Wetness)
+    clipBtn.addEventListener('click', () => {
+      isClippingOn = !isClippingOn;
+      clipBtn.classList.toggle('active', isClippingOn);
+      clipPanel.classList.toggle('hidden', !isClippingOn);
+      applyClipping();
+    });
+    document.querySelectorAll('[data-clip-axis]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        clipAxis = btn.dataset.clipAxis;
+        document.querySelectorAll('[data-clip-axis]').forEach((b) => {
+          b.classList.toggle('active', b.dataset.clipAxis === clipAxis);
+        });
+        applyClipping();
+      });
+    });
+    clipSlider.addEventListener('input', () => applyClipping());
+    clipInvertBtn.addEventListener('click', () => {
+      clipInvert = !clipInvert;
+      clipInvertBtn.classList.toggle('active', clipInvert);
+      applyClipping();
+    });
+
+    wetnessBtn.addEventListener('click', () => {
+      isWetnessOn = !isWetnessOn;
+      wetnessBtn.classList.toggle('active', isWetnessOn);
+      applyWetness(isWetnessOn);
     });
 
     document.querySelectorAll('[data-backdrop-opt]').forEach((btn) => {
@@ -2855,6 +3886,7 @@
 
     document.getElementById('resetBtn').addEventListener('click', () => {
       if (!camera || !controls) return;
+      cameraTween = null;
       camera.position.copy(originalCamPos);
       controls.target.copy(originalTarget);
       controls.update();
@@ -2939,7 +3971,17 @@
 
     window.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
+      if (!annotationFormModal.classList.contains('hidden')) {
+        pendingPinPoint = null;
+        annotationFormModal.classList.add('hidden');
+        return;
+      }
+      if (isPinPlacingMode) {
+        setPinPlacingMode(false);
+        return;
+      }
       if (!viewer3DModal.classList.contains('hidden')) close3DViewer();
+      if (!sketchfabModal.classList.contains('hidden')) closeSketchfabViewer();
       if (!videoModal.classList.contains('hidden')) closeVideoViewer();
       if (!uploadModal.classList.contains('hidden')) closeUploadModal();
       if (!editModal.classList.contains('hidden')) closeEditModal();

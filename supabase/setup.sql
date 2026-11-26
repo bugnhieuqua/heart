@@ -16,8 +16,12 @@ create table if not exists public.lms_assets (
   thumb_url text,
   thumb_path text,
   file_size bigint default 0,
+  annotations jsonb default '[]'::jsonb,
   created_at timestamptz default now()
 );
+
+alter table public.lms_assets
+  add column if not exists annotations jsonb default '[]'::jsonb;
 
 create index if not exists idx_lms_assets_created_at
   on public.lms_assets (created_at desc);

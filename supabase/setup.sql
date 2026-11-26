@@ -36,6 +36,13 @@ create policy "Admin insert assets"
   to authenticated
   with check (true);
 
+drop policy if exists "Admin update assets" on public.lms_assets;
+create policy "Admin update assets"
+  on public.lms_assets for update
+  to authenticated
+  using (true)
+  with check (true);
+
 drop policy if exists "Admin delete assets" on public.lms_assets;
 create policy "Admin delete assets"
   on public.lms_assets for delete
@@ -67,6 +74,6 @@ create policy "Admin delete storage"
 -- 4. Cấp quyền & làm mới Schema Cache cho API ngay lập tức
 grant usage on schema public to anon, authenticated;
 grant select on table public.lms_assets to anon, authenticated;
-grant insert, delete on table public.lms_assets to authenticated;
+grant insert, update, delete on table public.lms_assets to authenticated;
 
 notify pgrst, 'reload schema';
